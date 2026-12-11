@@ -18,8 +18,3 @@ int main(){
     return 0;
 }
     }
-    
-    printf("Sum of the first %d odd numbers is: %d\n", n, sum);
-    
-    return 0;
-}
