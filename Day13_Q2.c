@@ -1,8 +1,5 @@
 /*Q26: Write a program to print numbers from 1 to n*/
-
-
 #include <stdio.h>
-
 int main() {
     int n;
     printf("Enter the value of n: ");
@@ -13,6 +10,5 @@ int main() {
         printf("%d ", i);
     }
     printf("\n");
-
     return 0;
 }
