@@ -17,4 +17,3 @@ int main(){
     printf("Sum of the first %d odd numbers is: %d\n", n, sum);
     return 0;
 }
-    }
