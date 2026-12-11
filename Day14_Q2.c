@@ -14,23 +14,23 @@ Output 2:
 
 */
 
-#include <stdio.h>
-int main() {
-    int n;
-    int product = 1;
-    int num = 1;
-    
-    printf("Enter a number: ");
-    scanf("%d", &n);
-    
-    while (num <= n) {
-        if (num % 2 == 0) {
-            product *= num;
+#include<stdio.h>
+int main(){
+    int n,i=1,prod=1;
+    printf("Enter an even number:");
+    scanf("%d",&n);
+
+    while(i<=n)
+    {
+        if(i%2==0)
+        {
+            prod=prod*i;
         }
-        num++;
+    i++;
     }
-    
-    printf("Product of even numbers from 1 to %d is: %d\n", n, product);
+    printf("Product of even numbers from 1 to %d is: %d\n",n,prod);
+    return 0;
+}
     
     return 0;
 }
