@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Minesweeper (9x9, 10 Mines)</title>
+  <style>
+    :root {
+      --bg: #12151c;
+      --panel: #1b202b;
+      --cell-hidden: #2e7d32;
+      --cell-hover: #388e3c;
+      --cell-flagged: #256428;
+      --cell-open: #151922;
+      --border: #3a445c;
+      --text: #eef2f7;
+      --muted: #9aa6bd;
+      --danger: #e5484d;
+      --win: #4ade80;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      padding: 16px;
+    }
+
+    .game {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.25rem;
+    }
+
+    .legend {
+      margin: 0 0 14px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+      font-size: 0.9rem;
+    }
+
+    button {
+      background: #2b3344;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 0.875rem;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #374157;
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(9, 44px);
+      gap: 4px;
+    }
+
+    .cell {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      font-weight: 700;
+      font-size: 1rem;
+      border-radius: 6px;
+      border: 1px solid #43a047;
+      background: var(--cell-hidden);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      user-select: none;
+      overflow: hidden;
+      transition: transform 0.12s ease, background-color 0.15s ease;
+    }
+
+    .cell:not(.open):hover {
+      background: var(--cell-hover);
+    }
+
+    .cell.flagged:not(.open) {
+      background: var(--cell-flagged);
+    }
+
+    .afi-watermark {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      font-size: 0.65rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: #ffffff;
+      opacity: 0.5;
+      pointer-events: none;
+    }
+
+    .flag-mark {
+      position: relative;
+      z-index: 1;
+      font-size: 1.05rem;
+    }
+
+    .cell.open {
+      background: var(--cell-open);
+      border-color: #252c3b;
+      cursor: default;
+    }
+
+    .cell.mine {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #fff;
+    }
+
+    .cell.blast {
+      animation: mineBlast 0.55s ease-out forwards;
+      z-index: 2;
+    }
+
+    @keyframes mineBlast {
+      0% {
+        transform: scale(1);
+        background: #ff9f1c;
+        box-shadow: 0 0 0 0 rgba(255, 89, 94, 0.9);
+      }
+      45% {
+        transform: scale(1.24);
+        background: #ff595e;
+        box-shadow: 0 0 18px 8px rgba(255, 159, 28, 0.75);
+      }
+      100% {
+        transform: scale(1);
+        background: var(--danger);
+        box-shadow: 0 0 0 0 rgba(229, 72, 77, 0);
+      }
+    }
+
+    .n1 { color: #5aa9ff; }
+    .n2 { color: #4ade80; }
+    .n3 { color: #f87171; }
+    .n4 { color: #c084fc; }
+    .n5 { color: #fb923c; }
+    .n6 { color: #2dd4bf; }
+    .n7 { color: #f472b6; }
+    .n8 { color: #cbd5e1; }
+
+    .status {
+      margin-top: 14px;
+      min-height: 1.4em;
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    .status.win { color: var(--win); }
+    .status.lose { color: var(--danger); }
+  </style>
+</head>
+<body>
+  <main class="game">
+    <h1>Minesweeper (9x9, 10 Mines)</h1>
+    <p class="legend">Left-click to reveal. Right-click to flag suspected mines.</p>
+
+    <div class="hud">
+      <span id="counter">Safe left: 71 | Flags: 0/10</span>
+      <button id="restartBtn" type="button">New Game</button>
+    </div>
+
+    <div id="board" class="board" role="grid" aria-label="Minesweeper 9 by 9 board"></div>
+    <div id="status" class="status" aria-live="polite"></div>
+  </main>
+
+  <script>
+    const SIZE = 9;
+    const MINES = 10;
+    const SAFE_TARGET = SIZE * SIZE - MINES;
+
+    // 8 surrounding offsets: N, NE, E, SE, S, SW, W, NW
+    const dr = [-1, -1, 0, 1, 1, 1, 0, -1];
+    const dc = [0, 1, 1, 1, 0, -1, -1, -1];
+
+    let mines = [];
+    let visible = [];
+    let firstMove = true;
+    let gameOver = false;
+    let blastedCell = null;
+
+    const boardEl = document.getElementById("board");
+    const statusEl = document.getElementById("status");
+    const counterEl = document.getElementById("counter");
+    const restartBtn = document.getElementById("restartBtn");
+
+    function createGrid(fill) {
+      return Array.from({ length: SIZE }, () => Array(SIZE).fill(fill));
+    }
+
+    function placeMines(safeR, safeC) {
+      let placed = 0;
+      while (placed < MINES) {
+        const r = Math.floor(Math.random() * SIZE);
+        const c = Math.floor(Math.random() * SIZE);
+
+        if ((r === safeR && c === safeC) || mines[r][c] === "*") {
+          continue;
+        }
+        mines[r][c] = "*";
+        placed++;
+      }
+    }
+
+    function countAdjacentMines(r, c) {
+      let count = 0;
+      for (let i = 0; i < 8; i++) {
+        const nr = r + dr[i];
+        const nc = c + dc[i];
+        if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE) {
+          if (mines[nr][nc] === "*") {
+            count++;
+          }
+        }
+      }
+      return count;
+    }
+
+    function revealArea(r, c) {
+      if (r < 0 || r >= SIZE || c < 0 || c >= SIZE) return;
+      if (visible[r][c] !== "#" && visible[r][c] !== "F") return;
+      if (mines[r][c] === "*") return;
+
+      const adj = countAdjacentMines(r, c);
+      visible[r][c] = String(adj);
+
+      if (adj === 0) {
+        for (let i = 0; i < 8; i++) {
+          revealArea(r + dr[i], c + dc[i]);
+        }
+      }
+    }
+
+    function revealAllMines() {
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+          if (mines[r][c] === "*") {
+            visible[r][c] = "*";
+          }
+        }
+      }
+    }
+
+    function countRevealedSafeCells() {
+      let revealed = 0;
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+          if (visible[r][c] >= "0" && visible[r][c] <= "8") {
+            revealed++;
+          }
+        }
+      }
+      return revealed;
+    }
+
+    function countFlags() {
+      let flags = 0;
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+          if (visible[r][c] === "F") {
+            flags++;
+          }
+        }
+      }
+      return flags;
+    }
+
+    function renderBoard() {
+      boardEl.innerHTML = "";
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "cell";
+          btn.setAttribute("aria-label", `Row ${r} Column ${c}`);
+
+          const val = visible[r][c];
+          if (val === "*") {
+            btn.textContent = "*";
+            btn.classList.add("open", "mine");
+            if (blastedCell && blastedCell.r === r && blastedCell.c === c) {
+              btn.classList.add("blast");
+            }
+          } else if (val >= "0" && val <= "8") {
+            btn.classList.add("open");
+            if (val !== "0") {
+              btn.textContent = val;
+              btn.classList.add(`n${val}`);
+            }
+          } else {
+            const label = document.createElement("span");
+            label.className = "afi-watermark";
+            label.textContent = "Afi";
+            btn.appendChild(label);
+
+            if (val === "F") {
+              btn.classList.add("flagged");
+              const flag = document.createElement("span");
+              flag.className = "flag-mark";
+              flag.textContent = "🚩";
+              btn.appendChild(flag);
+            }
+          }
+
+          btn.addEventListener("click", () => handleMove(r, c));
+          btn.addEventListener("contextmenu", (event) => {
+            event.preventDefault();
+            toggleFlag(r, c);
+          });
+
+          boardEl.appendChild(btn);
+        }
+      }
+
+      const safeLeft = Math.max(0, SAFE_TARGET - countRevealedSafeCells());
+      const flagsUsed = countFlags();
+      counterEl.textContent = `Safe left: ${safeLeft} | Flags: ${flagsUsed}/${MINES}`;
+    }
+
+    function toggleFlag(r, c) {
+      if (gameOver) return;
+      if (visible[r][c] === "#") {
+        visible[r][c] = "F";
+        renderBoard();
+      } else if (visible[r][c] === "F") {
+        visible[r][c] = "#";
+        renderBoard();
+      }
+    }
+
+    function handleMove(r, c) {
+      if (gameOver || visible[r][c] !== "#") return;
+
+      if (firstMove) {
+        placeMines(r, c);
+        firstMove = false;
+      }
+
+      if (mines[r][c] === "*") {
+        blastedCell = { r, c };
+        revealAllMines();
+        gameOver = true;
+        renderBoard();
+        statusEl.textContent = `Boom! You hit a mine at (${r}, ${c}). Game Over.`;
+        statusEl.className = "status lose";
+        return;
+      }
+
+      revealArea(r, c);
+
+      if (countRevealedSafeCells() === SAFE_TARGET) {
+        revealAllMines();
+        gameOver = true;
+        renderBoard();
+        statusEl.textContent = "Congratulations! You cleared all safe cells and won!";
+        statusEl.className = "status win";
+        return;
+      }
+
+      renderBoard();
+    }
+
+    function initGame() {
+      mines = createGrid(".");
+      visible = createGrid("#");
+      firstMove = true;
+      gameOver = false;
+      blastedCell = null;
+      statusEl.textContent = "";
+      statusEl.className = "status";
+      renderBoard();
+    }
+
+    restartBtn.addEventListener("click", initGame);
+    initGame();
+  </script>
+</body>
+</html>
