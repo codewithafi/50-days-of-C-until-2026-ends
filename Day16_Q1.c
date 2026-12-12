@@ -14,21 +14,22 @@ Output 2:
 
 */
 
-#include <stdio.h>
+# include<stdio.h>
 int main(){
-    int num;
-    int binary = 0;
-    int base = 1;
-    int rem;
-
+    int n;
+    int rem,bin=0,base=1;
     printf("Enter a number: ");
-    scanf("%d", &num);
-
-    while(num > 0){
-        rem = num % 2;
-        binary = binary + rem * base;
-        num = num / 2;
-        base = base * 10;
+    scanf("%d",&n);
+    while(n>0)
+    {
+    rem=n%2;
+    bin=bin+ rem*base;
+    n=n/2;
+    base=base*10;
+    }
+    printf("binary:%d",bin);
+    return 0;
+}
     }
     printf("Binary representation: %d\n", binary);
     return 0;
