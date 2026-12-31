@@ -12,5 +12,5 @@ if (n%i=0)
     printf(" %d",1);
 }
 }
-return 0
+return 0;
 }
